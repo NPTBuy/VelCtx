@@ -1,0 +1,26 @@
+# Build & Tauri artifacts
+src-tauri/target/
+src-tauri/gen/
+*.exe
+*.zip
+*.msi
+*.pdb
+
+# Secrets, local config, logs
+.env
+.env.*
+config.json
+**/config.json
+*.key
+*.pem
+*.log
+
+# Generated bundle outputs
+bundle_all_*
+velctx_*
+
+# Temporary scripts & OS/editor files
+check_i18n.js
+.DS_Store
+Thumbs.db
+.vscode/

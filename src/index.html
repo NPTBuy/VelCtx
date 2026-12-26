@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VelCtx</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="drop-overlay" class="drop-overlay" hidden aria-hidden="true">
+    <div class="drop-overlay-box">
+      <p class="drop-overlay-title" data-i18n="dropOverlayTitle">Thả thư mục vào đây để thêm vào VelCtx</p>
+      <p class="drop-overlay-sub" data-i18n="dropOverlaySub">Chỉ các thư mục hợp lệ sẽ được quét</p>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-row">
+        <div class="brand">
+          <h1 class="brand-name">VelCtx</h1>
+          <span class="brand-note" data-i18n="brandNote">Gộp mã nguồn sạch cho AI</span>
+        </div>
+        <div class="topbar-actions">
+          <span id="active-preset-pill" class="preset-indicator" hidden></span>
+          <button id="btn-add-folder" type="button" class="btn btn-secondary" data-i18n-title="btnAddFolderTitle" title="Thêm thư mục nguồn (Ctrl+O)">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M1.5 3.5h4.5l1.5 1.5h7v7.5h-13V3.5z" stroke="currentColor" stroke-width="1.4"/>
+              <path d="M8 7v3.5M6.25 8.75h3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="square"/>
+            </svg>
+            <span data-i18n="btnAddFolder">Thêm thư mục</span>
+          </button>
+          <button id="btn-rescan" type="button" class="btn btn-ghost" data-i18n="btnRescan" data-i18n-title="btnRescanTitle" title="Quét lại thư mục nguồn (F5)" disabled>Quét lại</button>
+          <button id="btn-clear-roots" type="button" class="btn btn-ghost" data-i18n="btnClearRoots" disabled>Xóa hết</button>
+          <button id="btn-settings" type="button" class="btn btn-ghost" data-i18n="btnSettings">Cài đặt</button>
+          <div class="lang-switch" role="group" data-i18n-aria="ariaLangSwitch" aria-label="Chuyển ngôn ngữ giao diện">
+            <button id="btn-lang-vi" type="button" class="lang-btn is-active" aria-pressed="true">VN</button>
+            <button id="btn-lang-en" type="button" class="lang-btn" aria-pressed="false">EN</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="sources-bar" class="sources-bar" data-i18n-aria="ariaSourcesList" aria-label="Danh sách thư mục nguồn">
+        <p id="sources-empty" class="sources-empty" data-i18n="sourcesEmpty">
+          Chưa có thư mục nào. Bấm "Thêm thư mục" hoặc kéo thả thư mục trực tiếp vào cửa sổ.
+        </p>
+        <ul id="sources-list" class="sources-list" hidden></ul>
+      </div>
+    </header>
+
+    <div id="error-banner" class="error-banner" role="alert" hidden>
+      <span id="error-banner-text"></span>
+      <button id="btn-dismiss-error" type="button" class="btn-icon" data-i18n-aria="ariaDismissError" aria-label="Đóng thông báo lỗi">&times;</button>
+    </div>
+
+    <main class="workspace">
+      <section class="pane pane-left" data-i18n-aria="ariaBrowsePane" aria-label="Duyệt tệp và danh sách bỏ qua">
+        <div class="pane-header">
+          <div class="tablist" role="tablist" data-i18n-aria="ariaTablist" aria-label="Chế độ xem danh sách tệp">
+            <button id="tab-tree" type="button" role="tab" class="tab-btn is-active" aria-selected="true" aria-controls="panel-tree">
+              <span data-i18n="tabFiles">Cây tệp</span> <span id="tab-tree-count" class="tab-count">0</span>
+            </button>
+            <button id="tab-heavy" type="button" role="tab" class="tab-btn" aria-selected="false" aria-controls="panel-heavy">
+              <span data-i18n="tabHeavy">Nặng nhất</span> <span id="tab-heavy-count" class="tab-count">0</span>
+            </button>
+            <button id="tab-skipped" type="button" role="tab" class="tab-btn" aria-selected="false" aria-controls="panel-skipped">
+              <span data-i18n="tabSkipped">Bị bỏ qua</span> <span id="tab-skipped-count" class="tab-count">0</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="filter-bar">
+          <label for="filter-input" class="sr-only" data-i18n="filterLabel">Lọc theo tên tệp hoặc đường dẫn</label>
+          <div class="search-field">
+            <input id="filter-input" type="search" data-i18n-placeholder="filterPlaceholder" placeholder="Lọc tên tệp hoặc đường dẫn..." autocomplete="off" spellcheck="false">
+            <button id="btn-clear-filter" type="button" class="btn-clear-search" data-i18n-aria="ariaClearFilter" aria-label="Xóa từ khóa lọc" hidden>&times;</button>
+          </div>
+          <div id="tree-bulk-actions" class="bulk-actions">
+            <button id="btn-select-all" type="button" class="btn-link" data-i18n="btnSelectAll" disabled>Chọn tất cả</button>
+            <span class="sep" aria-hidden="true">/</span>
+            <button id="btn-deselect-all" type="button" class="btn-link" data-i18n="btnDeselectAll" disabled>Bỏ chọn</button>
+          </div>
+        </div>
+
+        <div id="panel-tree" class="pane-scroll" role="tabpanel" aria-labelledby="tab-tree">
+          <div id="tree-loading" class="state-box" hidden>
+            <p class="state-title" data-i18n="treeLoadingTitle">Đang quét thư mục trên luồng nền...</p>
+            <p class="state-desc" data-i18n="treeLoadingDesc">Giao diện vẫn hoạt động bình thường trong khi đọc cấu trúc tệp.</p>
+          </div>
+
+          <div id="tree-empty-initial" class="state-box">
+            <p class="state-title" data-i18n="treeEmptyInitTitle">Chưa có tệp nào để hiển thị</p>
+            <p class="state-desc" data-i18n="treeEmptyInitDesc">Thêm một hoặc nhiều thư mục dự án, hoặc kéo thả thư mục vào cửa sổ.</p>
+            <button id="btn-empty-add" type="button" class="btn btn-secondary" data-i18n="btnAddFolder">Thêm thư mục</button>
+          </div>
+
+          <div id="tree-empty-filtered" class="state-box" hidden>
+            <p class="state-title" data-i18n="treeEmptyFilterTitle">Không có tệp nào khớp từ khóa lọc</p>
+            <p class="state-desc" data-i18n="treeEmptyFilterDesc">Thử từ khóa khác hoặc xóa bộ lọc hiện tại.</p>
+            <button id="btn-empty-reset-filter" type="button" class="btn btn-ghost" data-i18n="btnResetFilter">Xóa bộ lọc</button>
+          </div>
+
+          <div id="tree-empty-scanned" class="state-box" hidden>
+            <p class="state-title" data-i18n="treeEmptyScanTitle">Không tìm thấy tệp mã nguồn phù hợp</p>
+            <p class="state-desc" data-i18n="treeEmptyScanDesc">Kiểm tra tab "Bị bỏ qua" hoặc điều chỉnh giới hạn kích thước / .gitignore.</p>
+          </div>
+
+          <div id="tree-root" class="tree-root" role="tree" data-i18n-aria="ariaFileTree" aria-label="Cây thư mục nguồn" hidden></div>
+        </div>
+
+        <div id="panel-heavy" class="pane-scroll" role="tabpanel" aria-labelledby="tab-heavy" hidden>
+          <div id="heavy-empty" class="state-box">
+            <p class="state-title" data-i18n="heavyEmptyTitle">Chưa có tệp nào được chọn</p>
+            <p class="state-desc" data-i18n="heavyEmptyDesc">Tích chọn tệp ở tab Cây tệp để xem Top 15 tệp chiếm nhiều dung lượng nhất trong gói.</p>
+          </div>
+          <ul id="heavy-list" class="heavy-list" hidden></ul>
+        </div>
+
+        <div id="panel-skipped" class="pane-scroll" role="tabpanel" aria-labelledby="tab-skipped" hidden>
+          <div id="skipped-empty" class="state-box">
+            <p class="state-title" data-i18n="skippedEmptyTitle">Chưa có tệp bị bỏ qua</p>
+            <p class="state-desc" data-i18n="skippedEmptyDesc">Các tệp nhạy cảm (.env, config.json), tệp nhị phân hoặc vượt giới hạn dung lượng sẽ liệt kê tại đây kèm lý do.</p>
+          </div>
+          <ul id="skipped-list" class="skipped-list" hidden></ul>
+        </div>
+      </section>
+
+      <section class="pane pane-right" data-i18n-aria="ariaConfigPreview" aria-label="Cấu hình xuất và xem trước nội dung">
+        <div class="config-strip">
+          <fieldset class="format-group">
+            <legend class="config-label" data-i18n="configFormat">Định dạng xuất</legend>
+            <div class="segmented">
+              <label class="seg-option">
+                <input type="radio" name="export-format" value="txt" checked>
+                <span data-i18n="formatTxt">TXT (&lt;file path&gt;)</span>
+              </label>
+              <label class="seg-option">
+                <input type="radio" name="export-format" value="md">
+                <span data-i18n="formatMd">Markdown (.md)</span>
+              </label>
+            </div>
+          </fieldset>
+
+          <fieldset class="compact-group">
+            <legend class="sr-only" data-i18n="configCompact">Tiết kiệm token</legend>
+            <div class="compact-head">
+              <span class="config-label" aria-hidden="true" data-i18n="configCompact">Tiết kiệm token</span>
+              <button
+                type="button"
+                id="btn-compact-help"
+                class="btn-help"
+                data-i18n-aria="ariaCompactHelp"
+                data-i18n-title="ariaCompactHelp"
+                aria-label="Giải thích các mức tiết kiệm token"
+                title="Giải thích các mức tiết kiệm token"
+              >?</button>
+              <div class="segmented segmented-compact">
+                <label class="seg-option">
+                  <input type="radio" name="compact-mode" value="raw">
+                  <span data-i18n="compactRaw">Nguyên bản</span>
+                </label>
+                <label class="seg-option">
+                  <input type="radio" name="compact-mode" value="basic" checked>
+                  <span data-i18n="compactBasic">Cơ bản</span>
+                </label>
+                <label class="seg-option">
+                  <input type="radio" name="compact-mode" value="medium">
+                  <span data-i18n="compactMedium">Trung bình</span>
+                </label>
+                <label class="seg-option">
+                  <input type="radio" name="compact-mode" value="ultra">
+                  <span data-i18n="compactUltra">Siêu tiết kiệm</span>
+                </label>
+              </div>
+            </div>
+            <p id="compact-summary" class="compact-summary"></p>
+          </fieldset>
+
+          <div class="options-grid">
+            <label class="check-option">
+              <input id="opt-gitignore" type="checkbox" checked>
+              <span data-i18n="optGitignore">Tôn trọng .gitignore</span>
+            </label>
+            <label class="check-option">
+              <input id="opt-line-numbers" type="checkbox">
+              <span data-i18n="optLineNumbers">Đánh số dòng</span>
+            </label>
+            <label class="check-option">
+              <input id="opt-binary-tree" type="checkbox">
+              <span data-i18n="optBinaryTree">Hiện file nhị phân trong cây</span>
+            </label>
+            <label class="check-option">
+              <input id="opt-secret-guard" type="checkbox" checked>
+              <span data-i18n="optSecretGuard">Bật Secret Guard</span>
+            </label>
+            <div class="limit-field">
+              <label for="opt-max-kb" class="limit-label" data-i18n="optMaxKb">Giới hạn KB/file</label>
+              <input id="opt-max-kb" type="number" min="1" max="50000" step="50" value="500">
+            </div>
+          </div>
+        </div>
+
+        <div class="preview-header">
+          <div class="preview-title-wrap">
+            <h2 id="preview-path" class="preview-path" data-i18n="previewDefaultTitle">Xem trước tệp</h2>
+            <span id="preview-meta" class="preview-meta"></span>
+          </div>
+          <div id="preview-mode-bar" class="preview-mode-bar" hidden>
+            <div class="preview-toggle" role="group" data-i18n-aria="ariaPreviewMode" aria-label="Chế độ xem trước tệp">
+              <button id="btn-preview-raw" type="button" class="preview-toggle-btn" aria-pressed="false" data-i18n="previewRaw">Xem gốc</button>
+              <button id="btn-preview-compacted" type="button" class="preview-toggle-btn is-active" aria-pressed="true" data-i18n="previewCompacted">Xem sau tối ưu</button>
+            </div>
+            <span id="preview-saving" class="preview-saving">0%</span>
+          </div>
+        </div>
+
+        <div class="preview-body">
+          <div id="preview-empty" class="state-box">
+            <p class="state-title" data-i18n="previewEmptyTitle">Chưa chọn tệp để xem trước</p>
+            <p class="state-desc" data-i18n="previewEmptyDesc">Bấm vào tên một tệp ở cây bên trái để kiểm tra nội dung đơn lẻ trước khi gộp.</p>
+          </div>
+          <div id="preview-loading" class="state-box" hidden>
+            <p class="state-title" data-i18n="previewLoadingTitle">Đang đọc nội dung tệp...</p>
+          </div>
+          <div id="preview-error" class="state-box state-error" hidden>
+            <p class="state-title" data-i18n="previewErrorTitle">Không thể đọc tệp</p>
+            <p id="preview-error-desc" class="state-desc"></p>
+          </div>
+          <pre id="preview-code" class="preview-code" hidden><code id="preview-code-inner"></code></pre>
+        </div>
+      </section>
+    </main>
+
+    <footer class="statusbar">
+      <div class="statusbar-main">
+        <div class="metrics" data-i18n-aria="ariaMetrics" aria-label="Thống kê bản gộp hiện tại">
+          <div class="metric">
+            <span class="metric-label" data-i18n="metricSelected">Đã chọn</span>
+            <strong id="stat-files" class="metric-value">0 tệp</strong>
+          </div>
+          <div class="metric">
+            <span class="metric-label" data-i18n="metricSize">Dung lượng</span>
+            <strong id="stat-size" class="metric-value">0 KB</strong>
+          </div>
+          <div class="metric">
+            <span class="metric-label" data-i18n="metricTokens">Ước lượng token</span>
+            <strong id="stat-tokens" class="metric-value">~0</strong>
+          </div>
+        </div>
+
+        <p id="status-message" class="status-message" role="status" aria-live="polite"></p>
+
+        <div class="footer-actions">
+          <button id="btn-copy" type="button" class="btn btn-secondary" data-i18n="btnCopy" data-i18n-title="btnCopyTitle" title="Chép vào Clipboard (Ctrl+Shift+C)" disabled>Chép Clipboard</button>
+          <button id="btn-save" type="button" class="btn btn-primary" data-i18n="btnSave" data-i18n-title="btnSaveTitle" title="Lưu thành tệp (Ctrl+S)" disabled>Lưu file...</button>
+        </div>
+      </div>
+      <div class="statusbar-credit">
+        <span class="author-credit" data-i18n="authorCredit">Tên tác giả: Phạm Ngọc Trí</span>
+      </div>
+    </footer>
+  </div>
+
+  <dialog id="confirm-large-dialog" class="modal-dialog" aria-labelledby="confirm-large-title">
+    <h2 id="confirm-large-title" class="modal-title" data-i18n="dialogConfirmLargeTitle">Xác nhận chép dung lượng lớn</h2>
+    <p id="confirm-large-body" class="modal-body"></p>
+    <div class="modal-actions">
+      <button id="btn-confirm-cancel" type="button" class="btn btn-ghost" data-i18n="btnCancel">Hủy</button>
+      <button id="btn-confirm-copy" type="button" class="btn btn-primary" data-i18n="dialogConfirmLargeOk">Vẫn chép vào Clipboard</button>
+    </div>
+  </dialog>
+
+  <dialog id="compact-help-dialog" class="modal-dialog modal-help" aria-labelledby="compact-help-title">
+    <div class="modal-head">
+      <h2 id="compact-help-title" class="modal-title" data-i18n="helpTitle">Hướng dẫn các mức tiết kiệm token</h2>
+      <button id="btn-help-close-x" type="button" class="btn-icon" data-i18n-aria="ariaCloseHelp" aria-label="Đóng hộp thoại hướng dẫn">&times;</button>
+    </div>
+
+    <div class="help-levels">
+      <article class="help-level" data-mode="raw">
+        <div class="help-level-head">
+          <h3 class="help-level-name" data-i18n="compactRaw">Nguyên bản</h3>
+          <div class="help-level-tags">
+            <span class="help-est" data-i18n="helpEstRaw">Giảm 0%</span>
+            <span class="help-active-badge" data-i18n="helpActiveBadge" hidden>Đang chọn</span>
+          </div>
+        </div>
+        <dl class="help-dl">
+          <dt data-i18n="helpLabelAction">Xử lý chính</dt>
+          <dd data-i18n="helpRawAction"></dd>
+          <dt data-i18n="helpLabelTradeoff">Đánh đổi thực tế</dt>
+          <dd data-i18n="helpRawTradeoff"></dd>
+          <dt data-i18n="helpLabelWhen">Khi nào nên dùng</dt>
+          <dd data-i18n="helpRawWhen"></dd>
+        </dl>
+      </article>
+
+      <article class="help-level" data-mode="basic">
+        <div class="help-level-head">
+          <h3 class="help-level-name" data-i18n="compactBasic">Cơ bản</h3>
+          <div class="help-level-tags">
+            <span class="help-est" data-i18n="helpEstBasic">Giảm ~10-25%</span>
+            <span class="help-active-badge" data-i18n="helpActiveBadge" hidden>Đang chọn</span>
+          </div>
+        </div>
+        <dl class="help-dl">
+          <dt data-i18n="helpLabelAction">Xử lý chính</dt>
+          <dd data-i18n="helpBasicAction"></dd>
+          <dt data-i18n="helpLabelTradeoff">Đánh đổi thực tế</dt>
+          <dd data-i18n="helpBasicTradeoff"></dd>
+          <dt data-i18n="helpLabelWhen">Khi nào nên dùng</dt>
+          <dd data-i18n="helpBasicWhen"></dd>
+        </dl>
+      </article>
+
+      <article class="help-level" data-mode="medium">
+        <div class="help-level-head">
+          <h3 class="help-level-name" data-i18n="compactMedium">Trung bình</h3>
+          <div class="help-level-tags">
+            <span class="help-est" data-i18n="helpEstMedium">Giảm ~30-50%</span>
+            <span class="help-active-badge" data-i18n="helpActiveBadge" hidden>Đang chọn</span>
+          </div>
+        </div>
+        <dl class="help-dl">
+          <dt data-i18n="helpLabelAction">Xử lý chính</dt>
+          <dd data-i18n="helpMediumAction"></dd>
+          <dt data-i18n="helpLabelTradeoff">Đánh đổi thực tế</dt>
+          <dd data-i18n="helpMediumTradeoff"></dd>
+          <dt data-i18n="helpLabelWhen">Khi nào nên dùng</dt>
+          <dd data-i18n="helpMediumWhen"></dd>
+        </dl>
+      </article>
+
+      <article class="help-level" data-mode="ultra">
+        <div class="help-level-head">
+          <h3 class="help-level-name" data-i18n="compactUltra">Siêu tiết kiệm</h3>
+          <div class="help-level-tags">
+            <span class="help-est" data-i18n="helpEstUltra">Giảm ~60-85%</span>
+            <span class="help-active-badge" data-i18n="helpActiveBadge" hidden>Đang chọn</span>
+          </div>
+        </div>
+        <dl class="help-dl">
+          <dt data-i18n="helpLabelAction">Xử lý chính</dt>
+          <dd data-i18n="helpUltraAction"></dd>
+          <dt data-i18n="helpLabelTradeoff">Đánh đổi thực tế</dt>
+          <dd data-i18n="helpUltraTradeoff"></dd>
+          <dt data-i18n="helpLabelWhen">Khi nào nên dùng</dt>
+          <dd data-i18n="helpUltraWhen"></dd>
+        </dl>
+      </article>
+    </div>
+
+    <aside class="help-tip">
+      <strong data-i18n="helpTipLabel">Mẹo dùng hiệu quả:</strong>
+      <span data-i18n="helpTipBody"></span>
+    </aside>
+
+    <div class="modal-actions">
+      <button id="btn-help-close" type="button" class="btn btn-primary" data-i18n="btnClose">Đóng</button>
+    </div>
+  </dialog>
+
+  <dialog id="secret-guard-dialog" class="modal-dialog modal-wide" aria-labelledby="secret-guard-title">
+    <div class="modal-head">
+      <h2 id="secret-guard-title" class="modal-title" data-i18n="secretTitle">Secret Guard: Phát hiện thông tin nhạy cảm</h2>
+      <button id="btn-secret-close-x" type="button" class="btn-icon" data-i18n-aria="ariaCloseSecret" aria-label="Đóng hộp thoại Secret Guard">&times;</button>
+    </div>
+    <p id="secret-guard-intro" class="modal-body"></p>
+    <ul id="secret-findings-list" class="findings-list"></ul>
+    <p class="modal-footnote" data-i18n="secretFootnote"></p>
+    <div class="modal-actions modal-actions-wrap">
+      <button id="btn-secret-cancel" type="button" class="btn btn-ghost" data-i18n="btnCancel">Hủy</button>
+      <button id="btn-secret-exclude" type="button" class="btn btn-secondary" data-i18n="secretBtnExclude">Bỏ các tệp này &amp; Tiếp tục</button>
+      <button id="btn-secret-redact" type="button" class="btn btn-primary" data-i18n="secretBtnRedact">Che tự động ([REDACTED]) &amp; Tiếp tục</button>
+    </div>
+  </dialog>
+
+  <dialog id="settings-dialog" class="modal-dialog modal-settings" aria-labelledby="settings-title">
+    <div class="modal-head">
+      <h2 id="settings-title" class="modal-title" data-i18n="settingsTitle">Cài đặt &amp; Preset bộ lọc</h2>
+      <button id="btn-settings-close-x" type="button" class="btn-icon" data-i18n-aria="ariaCloseSettings" aria-label="Đóng hộp thoại cài đặt">&times;</button>
+    </div>
+
+    <div class="settings-form">
+      <div class="form-field">
+        <label for="set-language" class="form-label" data-i18n="settingsLangLabel">Ngôn ngữ giao diện</label>
+        <select id="set-language" class="form-control">
+          <option value="vi" data-i18n="settingsLangVi">Tiếng Việt (VN)</option>
+          <option value="en" data-i18n="settingsLangEn">English (EN)</option>
+        </select>
+      </div>
+
+      <div class="form-field">
+        <label for="set-preset" class="form-label" data-i18n="settingsPresetLabel">Preset bộ lọc ngôn ngữ</label>
+        <select id="set-preset" class="form-control">
+          <option value="all" data-i18n="presetAllLabel">Tất cả (Mặc định)</option>
+          <option value="web" data-i18n="presetWebLabel">Web (HTML/CSS/JS/PHP)</option>
+          <option value="aspnet" data-i18n="presetAspnetLabel">ASP.NET / C#</option>
+          <option value="rust_tauri" data-i18n="presetRustLabel">Rust / Tauri</option>
+          <option value="flutter_dart" data-i18n="presetFlutterLabel">Flutter / Dart</option>
+        </select>
+        <p id="set-preset-desc" class="form-hint"></p>
+      </div>
+
+      <div class="form-field">
+        <label for="set-extra-dirs" class="form-label" data-i18n="settingsExtraDirsLabel">Thư mục bỏ qua thêm (phân tách bằng dấu phẩy)</label>
+        <input id="set-extra-dirs" type="text" class="form-control form-mono" placeholder="logs, tmp, coverage" autocomplete="off" spellcheck="false">
+      </div>
+
+      <div class="form-field">
+        <label for="set-extra-exts" class="form-label" data-i18n="settingsExtraExtsLabel">Đuôi tệp bổ sung (phân tách bằng dấu phẩy)</label>
+        <input id="set-extra-exts" type="text" class="form-control form-mono" placeholder=".proto, .graphql, .razor" autocomplete="off" spellcheck="false">
+      </div>
+
+      <p class="modal-footnote" data-i18n="settingsFootnote"></p>
+    </div>
+
+    <div class="modal-actions modal-actions-split">
+      <button id="btn-settings-reset" type="button" class="btn btn-ghost" data-i18n="btnResetDefault">Khôi phục mặc định</button>
+      <div class="modal-actions-right">
+        <button id="btn-settings-cancel" type="button" class="btn btn-ghost" data-i18n="btnCancel">Hủy</button>
+        <button id="btn-settings-save" type="button" class="btn btn-primary" data-i18n="btnSaveApply">Lưu &amp; Áp dụng</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="i18n.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>
