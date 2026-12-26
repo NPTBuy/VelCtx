@@ -48,6 +48,9 @@ Do bản phát hành độc lập chưa ký chứng chỉ Code Signing thương 
 | `velctx.exe` | 4.60 MB (`4,827,136` bytes) | `C317F355FF4801BDDC44F8498C59C18B2500C0957F987855D425A7C81FBF0C33` |
 | `velctx-v1.0.0-win-x64.zip` | 1.99 MB (`2,085,620` bytes) | `87BB974ADD13D23246678E15A6C1388FE2BF599E91A46010DDD124499D2AB389` |
 
+- **Kiểm tra VirusTotal (`velctx.exe` v1.0.0):** https://www.virustotal.com/gui/file/c317f355ff4801bddc44f8498c59c18b2500c0957f987855d425a7c81fbf0c33
+  - Kết quả quét **1/70**: 69/70 trình diệt virus (gồm Microsoft Defender, BitDefender, Avast, Bkav Pro...) báo sạch (`Undetected`); duy nhất `SecureAge` báo nhầm heuristic trên tệp Rust chưa ký chứng chỉ số.
+
 Lệnh kiểm tra nhanh trên PowerShell:
 
 ```powershell
